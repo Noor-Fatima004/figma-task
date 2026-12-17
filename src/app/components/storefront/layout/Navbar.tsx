@@ -19,8 +19,7 @@ import { useWishlist } from "@/app/components/storefront/wishlistStore";
 import { useCompare } from "@/app/components/storefront/compareStore";
 import { useCart } from "@/app/components/storefront/cartStore";
 import StorefrontSearch from "@/app/components/storefront/StorefrontSearch";
-import { useVisibleCategories } from "@/app/components/storefront/useVisibleCategories";
-import { ROOM_KEYS, ROOM_LIST } from "@/lib/roomKeys";
+import { ROOM_LIST } from "@/lib/roomKeys";
 
 // Brand ka naam yahan badlo
 const BRAND = "Naltar";
@@ -60,6 +59,16 @@ const BASE_NAV: NavItem[] = [
   { label: "About", href: "/about" },
 ];
 
+// Rooms dropdown mein hamesha 5 rooms (product ho ya na ho)
+const NAV: NavItem[] = BASE_NAV.map((item) =>
+  item.label === "Rooms"
+    ? {
+        ...item,
+        children: ROOM_LIST.map((r) => ({ label: r.label, href: `/rooms/${r.key}` })),
+      }
+    : item
+);
+
 const TOP_LINKS = [
   { label: "My Account", href: "/account" },
   { label: "Track Order", href: "/orders" },
@@ -70,21 +79,6 @@ function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
 
-  // Rooms dropdown: sirf 5 rooms, aur unmein bhi wohi jin mein product ho
-  const { categories: roomCats, loading: roomsLoading } = useVisibleCategories(ROOM_KEYS);
-  const shownRooms = roomsLoading
-    ? ROOM_LIST
-    : ROOM_LIST.filter((r) => roomCats.some((c) => c.key === r.key));
-  const NAV: NavItem[] = BASE_NAV.map((item) =>
-    item.label === "Rooms"
-      ? {
-          ...item,
-          children: shownRooms.length
-            ? shownRooms.map((r) => ({ label: r.label, href: `/rooms/${r.key}` }))
-            : undefined,
-        }
-      : item
-  );
   const { count: wishlistCount } = useWishlist();
   const { count: compareCount } = useCompare();
   // Cart: count store se aata hai, click par drawer khulta hai

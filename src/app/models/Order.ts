@@ -1,5 +1,10 @@
 import mongoose, { Schema, type InferSchemaType, type Model } from "mongoose";
 
+// Online order mein ye fields zaroori hain, POS sale mein nahi
+function requiredForOnline(this: { source?: string }): boolean {
+  return this.source !== "pos";
+}
+
 const AllocationSchema = new Schema(
   {
     warehouse: {
@@ -46,24 +51,37 @@ const StatusHistorySchema = new Schema(
 const OrderSchema = new Schema(
   {
     orderNumber: { type: String, required: true, unique: true, index: true },
+
+    // Order kahan se aaya: online store se ya POS counter se
+    source: {
+      type: String,
+      enum: ["online", "pos"],
+      default: "online",
+      required: true,
+      index: true,
+    },
+
     customer: { type: Schema.Types.ObjectId, ref: "User", default: null, index: true },
     customerSnapshot: {
+      // POS mein walk-in customer ke liye name "Walk-in Customer" rakhein
       name: { type: String, required: true, trim: true },
-      email: { type: String, required: true, trim: true, lowercase: true },
-      phone: { type: String, required: true, trim: true },
+      email: { type: String, required: requiredForOnline, default: "", trim: true, lowercase: true },
+      phone: { type: String, required: requiredForOnline, default: "", trim: true },
     },
     shippingAddress: {
-      name: { type: String, required: true, trim: true },
-      phone: { type: String, required: true, trim: true },
-      line1: { type: String, required: true, trim: true },
+      name: { type: String, required: requiredForOnline, default: "", trim: true },
+      phone: { type: String, required: requiredForOnline, default: "", trim: true },
+      line1: { type: String, required: requiredForOnline, default: "", trim: true },
       line2: { type: String, default: "", trim: true },
-      city: { type: String, required: true, trim: true },
-      state: { type: String, required: true, trim: true },
-      postalCode: { type: String, required: true, trim: true },
-      country: { type: String, required: true, trim: true },
+      city: { type: String, required: requiredForOnline, default: "", trim: true },
+      state: { type: String, required: requiredForOnline, default: "", trim: true },
+      postalCode: { type: String, required: requiredForOnline, default: "", trim: true },
+      country: { type: String, required: requiredForOnline, default: "", trim: true },
     },
     items: { type: [OrderItemSchema], required: true, minlength: 1 },
     subtotal: { type: Number, required: true, min: 0 },
+    discountPercent: { type: Number, default: 0, min: 0, max: 100 },
+    discountAmount: { type: Number, default: 0, min: 0 },
     shippingFee: { type: Number, required: true, min: 0, default: 0 },
     taxRate: { type: Number, default: 0, min: 0 },
     taxAmount: { type: Number, default: 0, min: 0 },
@@ -76,7 +94,8 @@ const OrderSchema = new Schema(
     },
     paymentMethod: {
       type: String,
-      enum: ["cod", "card"],
+      // cod/card = online store, cash/online = POS counter (card dono mein)
+      enum: ["cod", "card", "cash", "online"],
       default: "cod",
       required: true,
     },
@@ -92,6 +111,12 @@ const OrderSchema = new Schema(
       cardBrand: { type: String, default: "", trim: true },
       cardLast4: { type: String, default: "", trim: true },
     },
+    // Sirf POS sales ke liye
+    pos: {
+      cashier: { type: Schema.Types.ObjectId, ref: "User", default: null },
+      amountReceived: { type: Number, default: 0, min: 0 },
+      changeGiven: { type: Number, default: 0, min: 0 },
+    },
     statusHistory: { type: [StatusHistorySchema], default: [] },
   },
   { timestamps: true }
@@ -99,6 +124,7 @@ const OrderSchema = new Schema(
 
 OrderSchema.index({ customer: 1, createdAt: -1 });
 OrderSchema.index({ status: 1, createdAt: -1 });
+OrderSchema.index({ source: 1, createdAt: -1 });
 
 export type OrderDoc = InferSchemaType<typeof OrderSchema>;
 
